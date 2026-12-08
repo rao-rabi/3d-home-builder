@@ -1,21 +1,27 @@
 import type {
+  Bounds2D,
   BoxElement,
+  ElementKind,
   HouseConfig,
-  Level,
-  StructureElementKind,
-  StructureMaterial,
-  StructureModel,
+  MaterialId,
+  Point2,
 } from "@/types/house.types";
 import { boundsCenter, boundsSize, insetBounds } from "@/engine/geometry/bounds";
-import { getFootprintBounds } from "@/engine/construction/footprint";
-import { columnGrid } from "@/engine/construction/columns";
+import type { StoreyDatum } from "@/engine/construction/levels";
+
+interface Plan {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
 
 /** A box from its plan centre/size and its bottom and top heights. */
 function box(
   id: string,
-  kind: StructureElementKind,
-  material: StructureMaterial,
-  plan: { x: number; z: number; width: number; depth: number },
+  kind: ElementKind,
+  material: MaterialId,
+  plan: Plan,
   bottom: number,
   top: number,
   storey?: number,
@@ -30,63 +36,38 @@ function box(
   };
 }
 
-function validate(config: HouseConfig) {
-  const s = config.structure;
-  if (config.storeys.length === 0) throw new Error("A house needs at least one storey.");
-  for (const storey of config.storeys) {
-    if (storey.height <= s.slabThickness + s.floorFinishThickness) {
-      throw new Error(`Storey "${storey.name}" is too low for its slab and floor finish.`);
-    }
-  }
-  const { width, depth } = config.footprint;
-  if (2 * s.exteriorWallThickness >= Math.min(width, depth)) {
-    throw new Error("Exterior walls are too thick for the house footprint.");
-  }
-}
+const planOf = (b: Bounds2D): Plan => ({ ...boundsCenter(b), ...boundsSize(b) });
 
 /**
- * Generates the reinforced-concrete frame of the house:
+ * The reinforced-concrete frame:
  * - a concrete plinth from below ground up to plinth level;
- * - for every storey: a floor finish, a grid of columns, and a slab on top
+ * - for every storey: a floor finish, the columns, and a slab on top
  *   (the top storey's slab is the roof slab).
+ * `columns` are column centres in world coordinates.
  */
-export function generateStructure(config: HouseConfig): StructureModel {
-  validate(config);
-
+export function generateStructure(
+  config: HouseConfig,
+  footprint: Bounds2D,
+  datums: StoreyDatum[],
+  columns: Point2[],
+): BoxElement[] {
   const s = config.structure;
-  const footprint = getFootprintBounds(config);
-  const center = boundsCenter(footprint);
-  const fullPlan = { ...center, ...boundsSize(footprint) };
+  const full = planOf(footprint);
+  // The floor finish stops where the exterior walls stand.
+  const inner = planOf(insetBounds(footprint, s.exteriorWallThickness));
 
-  // The floor finish stops where the exterior walls will stand.
-  const inner = insetBounds(footprint, s.exteriorWallThickness);
-  const innerPlan = { ...boundsCenter(inner), ...boundsSize(inner) };
+  const elements: BoxElement[] = [
+    box("foundation", "foundation", "plinth", full, -s.foundationDepth, s.plinthHeight),
+  ];
 
-  const columns = columnGrid(footprint, s.columnSize, s.maxColumnSpacing);
-  const elements: BoxElement[] = [];
-  const levels: Level[] = [];
-
-  elements.push(
-    box("foundation", "foundation", "plinth", fullPlan, -s.foundationDepth, s.plinthHeight),
-  );
-
-  let base = s.plinthHeight; // top of the structure this storey stands on
-  config.storeys.forEach((storey, i) => {
-    const top = base + storey.height;
-    const slabBottom = top - s.slabThickness;
-    const finishTop = base + s.floorFinishThickness;
-
-    elements.push(box(`floor-${i}`, "floorFinish", "floorFinish", innerPlan, base, finishTop, i));
-    levels.push({ name: storey.name, floorLevel: finishTop });
-
+  for (const d of datums) {
+    const i = d.index;
+    elements.push(box(`floor-${i}`, "floorFinish", "floorFinish", inner, d.base, d.floorLevel, i));
     columns.forEach(([x, z], j) => {
       const plan = { x, z, width: s.columnSize, depth: s.columnSize };
-      elements.push(box(`column-${i}-${j}`, "column", "concrete", plan, base, slabBottom, i));
+      elements.push(box(`column-${i}-${j}`, "column", "concrete", plan, d.base, d.ceiling, i));
     });
-
-    elements.push(box(`slab-${i}`, "slab", "concrete", fullPlan, slabBottom, top, i));
-    base = top;
-  });
-
-  return { footprint, levels, elements, totalHeight: base };
+    elements.push(box(`slab-${i}`, "slab", "concrete", full, d.ceiling, d.top, i));
+  }
+  return elements;
 }

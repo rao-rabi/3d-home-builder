@@ -9,6 +9,7 @@ import { roomsOn } from "@/engine/layout/rooms";
 import { useHouse } from "@/hooks/useHouse";
 import { useDesignStore } from "@/state/design-store";
 import { useUiStore } from "@/state/ui-store";
+import { Fittings } from "./fittings/Fittings";
 import { House } from "./House";
 import { Lighting } from "./Lighting";
 import { OrbitCamera, type CameraView } from "./OrbitCamera";
@@ -58,6 +59,7 @@ export function HouseViewer() {
         <Plot plot={design.plot} />
         <Neighbours plot={design.plot} />
         <House model={model} cutStorey={designing ? activeStorey : null} />
+        <Fittings openings={model.openings} cutStorey={designing ? activeStorey : null} />
 
         {designing && (
           <RoomLayer

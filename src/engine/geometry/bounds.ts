@@ -71,3 +71,16 @@ export function rectangleOutline(b: Bounds2D, y = 0): [number, number, number][]
     [b.minX, y, b.minZ],
   ];
 }
+
+/**
+ * How much of a plan edge `rect` touches from either side, measured within `span`. An edge
+ * along X is the line z = `line`; along Z it is x = `line`.
+ */
+export function edgeContact(rect: Bounds2D, edge: { axis: "x" | "z"; line: number }, span: Bounds2D): number {
+  const alongX = edge.axis === "x";
+  const [lo, hi] = alongX ? [rect.minZ, rect.maxZ] : [rect.minX, rect.maxX];
+  if (!near(lo, edge.line) && !near(hi, edge.line)) return 0;
+  const [a0, a1] = alongX ? [rect.minX, rect.maxX] : [rect.minZ, rect.maxZ];
+  const [b0, b1] = alongX ? [span.minX, span.maxX] : [span.minZ, span.maxZ];
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+}

@@ -12,7 +12,17 @@ export type SurfaceId =
   | `floor:${FloorFinishId}`
   | `structure:${StructureSurfaceId}`;
 
-export type ElementKind = "foundation" | "column" | "slab" | "floorFinish" | "wall" | "stair";
+export type ElementKind =
+  | "foundation"
+  | "column"
+  | "slab"
+  | "floorFinish"
+  | "wall"
+  | "stair"
+  | "parapet"
+  | "boundary"
+  | "paving"
+  | "step";
 
 /** The six faces of a box: +X, −X, +Y, −Y, +Z, −Z. */
 export type BoxFace = "px" | "nx" | "py" | "ny" | "pz" | "nz";
@@ -32,7 +42,7 @@ export interface BoxElement {
   faces?: Partial<Record<BoxFace, SurfaceId>>;
 }
 
-export type OpeningType = "door" | "window" | "passage";
+export type OpeningType = "door" | "window" | "passage" | "gate";
 
 /** A hole left in a wall, ready for a door or window model. */
 export interface OpeningModel {
@@ -49,6 +59,10 @@ export interface OpeningModel {
   thickness: number;
   /** The rooms on either side (one for outside walls). */
   roomIds: string[];
+  /** Which way across the wall a door or gate opens (+1 towards +x/+z, -1 the other way). */
+  swing: 1 | -1;
+  /** True for the house's main entrance door. */
+  main?: boolean;
 }
 
 export interface Level {

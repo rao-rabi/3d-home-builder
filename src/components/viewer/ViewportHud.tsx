@@ -34,6 +34,9 @@ function WalkOverlay() {
         >
           <div className="pointer-events-none rounded-xl bg-white/95 px-8 py-6 text-center shadow-xl">
             <p className="text-lg font-semibold text-zinc-900">Click to start walking</p>
+            <p className="mt-1 text-sm text-zinc-600">
+              You start on the street. Walk straight ahead through the gate to the front door.
+            </p>
             <dl className="mt-3 grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-left text-sm">
               {KEY_HELP.map(([key, action]) => (
                 <div key={key} className="contents">

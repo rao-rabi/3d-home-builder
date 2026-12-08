@@ -17,7 +17,7 @@ interface HouseProps {
 function isVisible(el: BoxElement, cutStorey: number | null): boolean {
   if (cutStorey === null || el.storey === undefined) return true;
   if (el.storey < cutStorey) return true;
-  return el.storey === cutStorey && el.kind !== "slab";
+  return el.storey === cutStorey && el.kind !== "slab" && el.kind !== "parapet";
 }
 
 const ElementMesh = memo(function ElementMesh({

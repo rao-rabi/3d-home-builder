@@ -6,6 +6,7 @@ import { useDesignStore } from "@/state/design-store";
 import { IssueList } from "../ui/IssueList";
 import { NumberField } from "../ui/NumberField";
 import { Section } from "../ui/Section";
+import { SiteSection } from "./SiteSection";
 
 export function HouseStep() {
   const design = useDesignStore((s) => s.design);
@@ -56,6 +57,8 @@ export function HouseStep() {
           <NumberField label="Plinth above ground" value={structure.plinthHeight} min={0.15} max={1.2} step={0.05} onChange={setPlinthHeight} />
         </div>
       </Section>
+
+      <SiteSection />
 
       <IssueList issues={issues.filter((i) => !i.roomId)} />
     </div>

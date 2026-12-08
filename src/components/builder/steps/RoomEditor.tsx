@@ -3,12 +3,12 @@
 import { ROOM_TYPES, ROOM_TYPE_IDS, type RoomType } from "@/catalog/rooms";
 import type { Direction } from "@/types/geometry.types";
 import type { RoomDesign } from "@/types/design.types";
-import { defaultClimb } from "@/engine/construction/stairs";
 import { useDesignStore } from "@/state/design-store";
 import { useUiStore } from "@/state/ui-store";
 import { NumberField } from "../ui/NumberField";
 
-const CLIMB_OPTIONS: [Direction, string][] = [
+const CLIMB_OPTIONS: [Direction | "auto", string][] = [
+  ["auto", "Automatic (bottom step by the hallway)"],
   ["-z", "Up towards the rear"],
   ["+z", "Up towards the front"],
   ["+x", "Up towards the right"],
@@ -60,8 +60,11 @@ export function RoomEditor({ room }: { room: RoomDesign }) {
         <label className="block space-y-1">
           <span className="text-xs font-medium text-zinc-600">Direction</span>
           <select
-            value={room.stairClimb ?? defaultClimb(room)}
-            onChange={(e) => update({ stairClimb: e.target.value as Direction })}
+            value={room.stairClimb ?? "auto"}
+            onChange={(e) => {
+              const value = e.target.value as Direction | "auto";
+              update({ stairClimb: value === "auto" ? undefined : value });
+            }}
             className={selectClass}
           >
             {CLIMB_OPTIONS.map(([value, label]) => (

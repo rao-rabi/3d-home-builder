@@ -5,6 +5,8 @@ import { near } from "@/engine/geometry/bounds";
 import { sharedWallSides } from "./footprint";
 import type { IssueLog } from "@/engine/issues";
 import { isRoom, segmentLength, type PlanEdge, type WallSegment } from "./segments";
+import { planDoors } from "./access";
+import { place } from "./placement";
 
 /** An opening chosen for a wall segment; `at` is its centre along the wall. */
 export interface PlannedOpening {
@@ -14,6 +16,8 @@ export interface PlannedOpening {
   width: number;
   height: number;
   sill: number;
+  /** The house's main entrance. */
+  main?: boolean;
 }
 
 export interface OpeningContext {
@@ -25,38 +29,12 @@ export interface OpeningContext {
   clearHeight: number;
   /** Stairs on this storey can only be entered at the foot of the flight. */
   stairEntries: Map<string, PlanEdge>;
+  /** Upper storeys: the rooms you step into at the top of the stairs. */
+  arrivalRooms: RoomDesign[];
   log: IssueLog;
 }
 
-/** Narrowest strip of wall kept beside an opening (m). */
-export const MIN_PIER = 0.1;
 const ENTRANCE_ROOMS: RoomType[] = ["hallway", "living", "dining"];
-
-interface Link {
-  a: RoomDesign;
-  b: RoomDesign;
-  segments: WallSegment[];
-}
-
-/** The part of a segment an opening may use, clear of the walls and columns at its ends. */
-function usableRange(seg: WallSegment, design: HouseDesign): [number, number] {
-  const s = design.structure;
-  const length = seg.axis === "x" ? design.footprint.width : design.footprint.depth;
-  const gap = (u: number) =>
-    near(u, 0) || near(u, length)
-      ? s.exteriorWallThickness + s.plasterThickness
-      : Math.max(s.interiorWallThickness / 2 + s.plasterThickness, s.columnSize / 2);
-  return [seg.start + gap(seg.start), seg.end - gap(seg.end)];
-}
-
-function place(seg: WallSegment, desired: number, min: number, design: HouseDesign) {
-  const [u0, u1] = usableRange(seg, design);
-  const width = Math.min(desired, u1 - u0 - 2 * MIN_PIER);
-  return width >= min ? { at: (u0 + u1) / 2, width } : null;
-}
-
-const longest = (segments: WallSegment[]) =>
-  segments.reduce((best, s) => (segmentLength(s) > segmentLength(best) ? s : best));
 
 function entrance(ctx: OpeningContext): PlannedOpening | null {
   const front = ctx.segments.filter(
@@ -70,82 +48,16 @@ function entrance(ctx: OpeningContext): PlannedOpening | null {
 
   for (const segment of front) {
     const spot = place(segment, 1.1, 0.9, ctx.design);
-    if (spot) return { segment, type: "door", ...spot, height: 2.3, sill: 0 };
+    if (spot) return { segment, type: "door", ...spot, height: 2.3, sill: 0, main: true };
   }
   if (ctx.rooms.length > 0) {
-    ctx.log.warn("No ground-floor room has enough front wall for the main entrance door.");
+    ctx.log.error(
+      front.length === 0
+        ? "No ground-floor room touches the front wall, so the house has no front door. Draw a hallway or living room along the front."
+        : "No ground-floor room has enough front wall for the main entrance door.",
+    );
   }
   return null;
-}
-
-/** Stairs can only be reached through the wall at the foot of their flight. */
-function canEnter(room: RoomDesign, seg: WallSegment, ctx: OpeningContext): boolean {
-  const entry = ctx.stairEntries.get(room.id);
-  return !entry || (entry.axis === seg.axis && near(entry.line, seg.line));
-}
-
-function roomLinks(ctx: OpeningContext): Link[] {
-  const links = new Map<string, Link>();
-  for (const seg of ctx.segments) {
-    const { neg, pos } = seg;
-    if (seg.exterior || !isRoom(neg) || !isRoom(pos)) continue;
-    if (!canEnter(neg, seg, ctx) || !canEnter(pos, seg, ctx)) continue;
-    const key = [neg.id, pos.id].sort().join("|");
-    const link = links.get(key) ?? { a: neg, b: pos, segments: [] };
-    link.segments.push(seg);
-    links.set(key, link);
-  }
-  return [...links.values()];
-}
-
-/** How good a neighbour is to open a room onto: circulation first, washrooms last. */
-function preference(room: RoomDesign, other: RoomDesign): number {
-  const spec = ROOM_TYPES[other.type];
-  if (spec.circulation) return 3;
-  if (other.type === "washroom") return 1;
-  if (room.type === "washroom" && spec.sleeping) return 2.5;
-  return 2;
-}
-
-/**
- * One door for every room that is not a circulation space, onto its best neighbour; then an
- * open passage between neighbouring circulation spaces not yet connected.
- */
-function roomDoors(ctx: OpeningContext): PlannedOpening[] {
-  const links = roomLinks(ctx);
-  const opened = new Set<Link>();
-  const result: PlannedOpening[] = [];
-
-  const open = (link: Link, type: OpeningType, width: number) => {
-    const segment = longest(link.segments);
-    const spot = place(segment, width, type === "passage" ? 0.8 : 0.6, ctx.design);
-    if (!spot) return false;
-    result.push({ segment, type, ...spot, height: type === "passage" ? 2.4 : 2.1, sill: 0 });
-    opened.add(link);
-    return true;
-  };
-
-  for (const room of ctx.rooms) {
-    if (ROOM_TYPES[room.type].circulation) continue;
-    const options = links
-      .filter((l) => l.a === room || l.b === room)
-      .map((link) => ({ link, other: link.a === room ? link.b : link.a }))
-      .sort(
-        (p, q) =>
-          preference(room, q.other) - preference(room, p.other) ||
-          segmentLength(longest(q.link.segments)) - segmentLength(longest(p.link.segments)),
-      );
-    const connected = options.some(
-      (o) => opened.has(o.link) || open(o.link, "door", ROOM_TYPES[room.type].doorWidth),
-    );
-    if (!connected) ctx.log.warn(`${room.name} has no shared wall long enough for a door.`, room.id);
-  }
-
-  for (const link of links) {
-    const bothCirculation = ROOM_TYPES[link.a.type].circulation && ROOM_TYPES[link.b.type].circulation;
-    if (bothCirculation && !opened.has(link)) open(link, "passage", 1.4);
-  }
-  return result;
 }
 
 /** True for an outside wall built against a neighbour's house, where no window can go. */
@@ -181,6 +93,24 @@ function fitUnderCeiling(o: PlannedOpening, clearHeight: number): PlannedOpening
   return o.height <= maxHeight ? o : { ...o, height: Math.max(0.3, maxHeight) };
 }
 
+const circulation = (rooms: RoomDesign[]) => rooms.filter((r) => ROOM_TYPES[r.type].circulation);
+
+/**
+ * Where doors are planned from: the entrance room on the ground floor (placing the front
+ * door on the way), the top of the stairs above it. If neither exists the problem is
+ * reported and the living spaces are used instead, so the rest of the plan stays sensible.
+ */
+function doorRoots(ctx: OpeningContext, take: (o: PlannedOpening | null) => void): [RoomDesign[], string] {
+  if (ctx.storey === 0) {
+    const door = entrance(ctx);
+    take(door);
+    const room = door ? door.segment.neg : null;
+    return [isRoom(room) ? [room] : circulation(ctx.rooms), "the front door"];
+  }
+  // Missing stairs or landings are reported when the stairs are planned.
+  return [ctx.arrivalRooms.length > 0 ? ctx.arrivalRooms : circulation(ctx.rooms), "the stairs"];
+}
+
 /** Chooses every door, passage and window of one storey. */
 export function planOpenings(ctx: OpeningContext): PlannedOpening[] {
   const used = new Set<WallSegment>();
@@ -191,8 +121,7 @@ export function planOpenings(ctx: OpeningContext): PlannedOpening[] {
     result.push(fitUnderCeiling(o, ctx.clearHeight));
   };
 
-  if (ctx.storey === 0) take(entrance(ctx));
-  roomDoors(ctx).forEach(take);
+  planDoors(ctx, ...doorRoots(ctx, take)).forEach(take);
   windows(ctx, used).forEach(take);
   return result;
 }

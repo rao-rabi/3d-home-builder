@@ -81,6 +81,16 @@ export interface StructureDesign {
   plasterThickness: number;
 }
 
+/** Where the car is parked, in front of the house: beside the front path, or none. */
+export type ParkingSide = "none" | "left" | "right";
+
+/** Everything outside the house on the plot. */
+export interface SiteDesign {
+  /** A wall around the plot, with the main gate on the street. */
+  boundaryWall: boolean;
+  parking: ParkingSide;
+}
+
 export interface HouseDesign {
   plot: PlotDesign;
   footprint: FootprintDesign;
@@ -89,4 +99,5 @@ export interface HouseDesign {
   rooms: RoomDesign[];
   structure: StructureDesign;
   exteriorPaint: PaintId;
+  site: SiteDesign;
 }

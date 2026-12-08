@@ -37,5 +37,6 @@ export function defaultDesign(): HouseDesign {
     rooms: [],
     structure: DEFAULT_STRUCTURE,
     exteriorPaint: "ivory",
+    site: { boundaryWall: true, parking: "left" },
   };
 }

@@ -1,4 +1,5 @@
 import type { Bounds2D, Point2 } from "@/types/geometry.types";
+import { ROOM_TYPES } from "@/catalog/rooms";
 import type { HouseDesign } from "@/types/design.types";
 import type { BoxElement, BoxFace, OpeningModel, SurfaceId } from "@/types/model.types";
 import { near } from "@/engine/geometry/bounds";
@@ -63,6 +64,16 @@ function wallFaces(seg: WallSegment, design: HouseDesign): Partial<Record<BoxFac
   return seg.axis === "x" ? { nz: neg, pz: pos } : { nx: neg, px: pos };
 }
 
+/**
+ * Doors open into the house from outside, and into the private room (bedroom, washroom…)
+ * from a hallway or living room.
+ */
+function swingSide(seg: WallSegment): 1 | -1 {
+  if (seg.exterior) return isRoom(seg.neg) ? -1 : 1;
+  const privateRoom = (side: Side) => isRoom(side) && !ROOM_TYPES[side.type].circulation;
+  return privateRoom(seg.neg) && !privateRoom(seg.pos) ? -1 : 1;
+}
+
 export interface WallContext {
   design: HouseDesign;
   datum: StoreyDatum;
@@ -123,6 +134,8 @@ export function buildWall(
         height: o.height,
         thickness: g.thickness,
         roomIds: [seg.neg, seg.pos].filter(isRoom).map((room) => room.id),
+        swing: swingSide(seg),
+        ...(o.main && { main: true }),
       });
     });
   piece(cursor, g.end, datum.base, datum.ceiling);

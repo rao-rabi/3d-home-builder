@@ -12,6 +12,8 @@ import { planStairs, stairSteps, type StairFlight } from "./construction/stairs"
 import { layoutColumns } from "./construction/columns";
 import { buildWall, planOpening } from "./construction/walls";
 import { frameElements } from "./construction/frame";
+import { parapet } from "./construction/roof";
+import { siteLayout } from "./site/site";
 import { walkData } from "./walk/walkData";
 
 interface StoreyPlan {
@@ -50,6 +52,10 @@ function planStorey(
   const stairEntries = new Map<string, PlanEdge>(
     flights.filter((f) => f.storey === datum.index).map((f) => [f.room.id, f.entry]),
   );
+  const below = flights.filter((f) => f.storey === datum.index - 1);
+  if (datum.index > 0 && onStorey.length > 0 && below.length === 0) {
+    log.error(`No stairs lead up to ${datum.name}. Add a Stairs room on the floor below.`);
+  }
   const openings = planOpenings({
     storey: datum.index,
     segments,
@@ -57,6 +63,7 @@ function planStorey(
     design,
     clearHeight: datum.ceiling - datum.floorLevel,
     stairEntries,
+    arrivalRooms: [...new Set(below.flatMap((f) => f.arrivalRooms))],
     log,
   });
   return { datum, segments, openings };
@@ -115,15 +122,26 @@ export function generateHouse(design: HouseDesign): GenerateResult {
   const heights = design.storeys.map((s) => s.height);
   for (const f of flights) elements.push(...stairSteps(f, datums[f.storey], heights[f.storey], origin));
 
-  const entrance = openings.find((o) => o.exterior && o.type === "door");
+  const top = datums[datums.length - 1];
+  if (top) elements.push(...parapet(design, footprint, top));
+  const entrance = openings.find((o) => o.main);
+  const site = siteLayout({ design, house: footprint, entrance, floorLevel: datums[0]?.floorLevel ?? 0, log });
+  elements.push(...site.elements);
+  openings.push(...site.openings);
+
   return {
     model: {
       footprint,
       levels: datums.map((d) => ({ name: d.name, floorLevel: d.floorLevel })),
       elements,
       openings,
-      walk: walkData({ elements, datums, footprint, origin, flights, storeyHeights: heights, entrance }),
-      totalHeight: datums[datums.length - 1]?.top ?? 0,
+      walk: walkData({
+        elements, datums, footprint, origin, flights,
+        storeyHeights: heights,
+        siteSurfaces: site.surfaces,
+        start: site.start,
+      }),
+      totalHeight: top?.top ?? 0,
     },
     issues: log.items,
   };

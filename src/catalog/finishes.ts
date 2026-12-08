@@ -114,6 +114,9 @@ export type PaintId = keyof typeof PAINTS;
 export const STRUCTURE_SURFACES = {
   concrete: { label: "Concrete", color: "#bdb9b0", roughness: 0.88 },
   plinth: { label: "Plinth concrete", color: "#8e8a82", roughness: 0.95 },
+  paving: { label: "Stone paving", color: "#b9b1a3", roughness: 0.9 },
+  driveway: { label: "Driveway concrete", color: "#8d8f91", roughness: 0.95 },
+  coping: { label: "Wall coping", color: "#6f6a62", roughness: 0.85 },
 } as const;
 
 export type StructureSurfaceId = keyof typeof STRUCTURE_SURFACES;

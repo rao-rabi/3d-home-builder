@@ -28,7 +28,7 @@ export function sampleRooms(): RoomDesign[] {
     room(0, ["g-dining", "dining", "Dining room", 0, 4, 7, 3]),
     room(0, ["g-kitchen", "kitchen", "Kitchen", 0, 0, 7, 4]),
     room(0, ["g-hall", "hallway", "Entrance hall", 7, 9, 5, 5]),
-    room(0, ["g-stairs", "stairs", "Stairs", 7, 3, 2.2, 6], { stairClimb: "-z" }),
+    room(0, ["g-stairs", "stairs", "Stairs", 7, 3, 2.2, 6]),
     room(0, ["g-guest", "guest", "Guest room", 9.2, 3, 2.8, 6]),
     room(0, ["g-store", "store", "Store", 7, 0, 2.2, 3]),
     room(0, ["g-wash", "washroom", "Guest washroom", 9.2, 0, 2.8, 3]),

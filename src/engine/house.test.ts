@@ -73,7 +73,7 @@ describe("generateHouse with the sample layout", () => {
     expect(wall?.faces?.pz).toBe("paint:white"); // bedroom (sage) | first-floor washroom (white)
   });
 
-  it("lets a walker go in through the front door and up the stairs", () => {
+  it("lets a walker go from the street through the gate and front door, and up the stairs", () => {
     const { surfaces, colliders, start } = model.walk;
     let state = { x: start.position[0], z: start.position[2], feet: start.position[1] };
     const walk = (dx: number, dz: number, metres: number) => {
@@ -81,7 +81,7 @@ describe("generateHouse with the sample layout", () => {
       for (let i = 0; i < n; i++) state = step(state, (dx * metres) / n, (dz * metres) / n, surfaces, colliders);
     };
 
-    walk(0, -1, 6.5); // through the entrance into the hall
+    walk(0, -1, 10); // from the street, through the gate, up the front steps, into the hall
     expect(state.feet).toBeCloseTo(model.levels[0].floorLevel, 5);
 
     const stairs = design.rooms.find((r) => r.id === "g-stairs")!;

@@ -9,6 +9,7 @@ import type {
   PlotKind,
   RoomDesign,
   Setbacks,
+  SiteDesign,
 } from "@/types/design.types";
 import { neighbourSides } from "@/engine/geometry/plot";
 import { defaultDesign, makeStoreys } from "./defaults";
@@ -29,6 +30,7 @@ interface DesignState {
   removeRoom: (id: string) => void;
   clearStorey: (storey: number) => void;
   setExteriorPaint: (paint: PaintId) => void;
+  updateSite: (patch: Partial<SiteDesign>) => void;
   loadSample: () => void;
   reset: () => void;
 }
@@ -95,6 +97,7 @@ export const useDesignStore = create<DesignState>()(
 
         setExteriorPaint: (exteriorPaint) => change((d) => ({ ...d, exteriorPaint })),
 
+        updateSite: (patch) => change((d) => ({ ...d, site: { ...d.site, ...patch } })),
         loadSample: () => {
           const base = defaultDesign();
           set({ design: { ...base, plot: get().design.plot, rooms: sampleRooms() } });
@@ -104,11 +107,12 @@ export const useDesignStore = create<DesignState>()(
     },
     {
       name: "3d-home-builder:design",
-      version: 2,
-      // Version 1 designs had no plot type: they were all detached.
+      version: 3,
+      // Version 1 designs had no plot type (all detached); version 2 had no site.
       migrate: (persisted, version) => {
         const state = persisted as { design: HouseDesign };
         if (version < 2) state.design.plot = { ...state.design.plot, kind: "detached" };
+        if (version < 3) state.design.site = defaultDesign().site;
         return state as DesignState;
       },
       storage: createJSONStorage(() => localStorage),

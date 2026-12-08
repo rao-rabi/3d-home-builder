@@ -1,18 +1,36 @@
-import type { Bounds2D, PlotConfig } from "@/types/house.types";
+import type { Bounds2D } from "@/types/geometry.types";
+import type { PlotDesign, PlotKind } from "@/types/design.types";
 import { boundsSize } from "./bounds";
 
+export type PlotSide = "left" | "right";
+
+/** Sides where a neighbouring house stands against the plot (shared walls, no windows). */
+export function neighbourSides(kind: PlotKind): PlotSide[] {
+  if (kind === "row") return ["left", "right"];
+  if (kind === "corner-left") return ["right"];
+  if (kind === "corner-right") return ["left"];
+  return [];
+}
+
+/** The side facing a second street on a corner plot, if any. */
+export function sideStreet(kind: PlotKind): PlotSide | null {
+  if (kind === "corner-left") return "left";
+  if (kind === "corner-right") return "right";
+  return null;
+}
+
 /** The plot boundary, centred on the origin. */
-export function getPlotBounds(plot: PlotConfig): Bounds2D {
+export function getPlotBounds(plot: PlotDesign): Bounds2D {
   const halfW = plot.width / 2;
   const halfD = plot.depth / 2;
   return { minX: -halfW, maxX: halfW, minZ: -halfD, maxZ: halfD };
 }
 
 /**
- * The area inside the setbacks where the house may be placed.
- * Front is +Z, rear is -Z, left is -X, right is +X.
+ * The area inside the setbacks where the house may be placed, or null if the setbacks leave
+ * nothing. Front is +Z, rear is -Z, left is -X, right is +X.
  */
-export function getBuildableBounds(plot: PlotConfig): Bounds2D {
+export function getBuildableBounds(plot: PlotDesign): Bounds2D | null {
   const b = getPlotBounds(plot);
   const { front, rear, left, right } = plot.setbacks;
   const buildable = {
@@ -21,17 +39,14 @@ export function getBuildableBounds(plot: PlotConfig): Bounds2D {
     minZ: b.minZ + rear,
     maxZ: b.maxZ - front,
   };
-  if (buildable.minX >= buildable.maxX || buildable.minZ >= buildable.maxZ) {
-    throw new Error("Plot setbacks leave no buildable area.");
-  }
-  return buildable;
+  const valid = buildable.minX < buildable.maxX && buildable.minZ < buildable.maxZ;
+  return valid ? buildable : null;
 }
 
 /**
- * Line-segment positions (x,y,z pairs) for a survey grid inside the bounds,
- * measured from the bounds' min corner. Line `i` sits at `min + i * step`.
- * The boundary lines themselves are left out. `include(i)` picks which lines to keep,
- * e.g. only every 5th line for section lines.
+ * Line-segment positions (x,y,z pairs) for a survey grid inside the bounds, measured from the
+ * bounds' min corner. Line `i` sits at `min + i * step`; the boundary lines are left out.
+ * `include(i)` picks which lines to keep, e.g. only every 5th line for section lines.
  */
 export function gridLinePositions(
   b: Bounds2D,

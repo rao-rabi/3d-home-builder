@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { Line } from "@react-three/drei";
-import type { PlotConfig } from "@/types/house.types";
-import { boundsCenter, boundsSize, rectangleOutline } from "@/engine/geometry/bounds";
+import type { PlotDesign } from "@/types/design.types";
+import { rectangleOutline } from "@/engine/geometry/bounds";
 import { getBuildableBounds, getPlotBounds, gridLinePositions } from "@/engine/geometry/plot";
 import { GroundLabel } from "./GroundLabel";
 
@@ -18,23 +18,20 @@ const POST_HEIGHT = 0.6;
 const SECTION_EVERY = 5;
 
 interface PlotProps {
-  plot: PlotConfig;
+  plot: PlotDesign;
 }
 
 export function Plot({ plot }: PlotProps) {
   const geo = useMemo(() => {
     const bounds = getPlotBounds(plot);
-    const buildable = getBuildableBounds(plot);
     return {
       bounds,
-      buildable,
-      buildableSize: boundsSize(buildable),
-      buildableCenter: boundsCenter(buildable),
+      buildable: getBuildableBounds(plot),
       cellLines: gridLinePositions(bounds, 1, GRID_Y, (i) => i % SECTION_EVERY !== 0),
       sectionLines: gridLinePositions(bounds, SECTION_EVERY, GRID_Y),
     };
   }, [plot]);
-  const { bounds, buildable, buildableSize, buildableCenter } = geo;
+  const { bounds, buildable } = geo;
 
   const corners: [number, number][] = [
     [bounds.minX, bounds.minZ],
@@ -54,10 +51,7 @@ export function Plot({ plot }: PlotProps) {
       {/* The plot itself: a maintained lawn, drawn on top of the land */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[plot.width, plot.depth]} />
-        <meshStandardMaterial
-          color="#7a9a52"
-          roughness={0.95}
-        />
+        <meshStandardMaterial color="#7a9a52" roughness={0.95} />
       </mesh>
 
       {/* Survey grid: 1 m cells, 5 m sections */}
@@ -78,14 +72,16 @@ export function Plot({ plot }: PlotProps) {
       <Line points={rectangleOutline(bounds, LINE_Y)} color="#ffffff" lineWidth={2.5} />
 
       {/* Buildable area inside the setbacks */}
-      <Line
-        points={rectangleOutline(buildable, LINE_Y)}
-        color="#f2b134"
-        lineWidth={1.5}
-        dashed
-        dashSize={0.6}
-        gapSize={0.4}
-      />
+      {buildable && (
+        <Line
+          points={rectangleOutline(buildable, LINE_Y)}
+          color="#f2b134"
+          lineWidth={1.5}
+          dashed
+          dashSize={0.6}
+          gapSize={0.4}
+        />
+      )}
 
       {/* Corner survey posts */}
       {corners.map(([x, z]) => (
@@ -109,13 +105,6 @@ export function Plot({ plot }: PlotProps) {
         size={0.8}
         color="#ffffff"
         background="rgba(0,0,0,0.35)"
-      />
-      <GroundLabel
-        position={[buildableCenter.x, LABEL_Y, buildableCenter.z]}
-        text={`Buildable area ${buildableSize.width} × ${buildableSize.depth} m`}
-        size={0.9}
-        color="#ffffff"
-        background="rgba(0,0,0,0.3)"
       />
     </group>
   );

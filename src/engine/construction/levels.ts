@@ -1,4 +1,4 @@
-import type { HouseConfig } from "@/types/house.types";
+import type { HouseDesign } from "@/types/design.types";
 
 /** Key heights (m above ground) for one storey. */
 export interface StoreyDatum {
@@ -14,10 +14,10 @@ export interface StoreyDatum {
   top: number;
 }
 
-export function storeyDatums(config: HouseConfig): StoreyDatum[] {
-  const s = config.structure;
+export function storeyDatums(design: HouseDesign): StoreyDatum[] {
+  const s = design.structure;
   let base = s.plinthHeight;
-  return config.storeys.map((storey, index) => {
+  return design.storeys.map((storey, index) => {
     const top = base + storey.height;
     const datum = {
       index,

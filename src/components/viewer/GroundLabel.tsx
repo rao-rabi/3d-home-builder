@@ -7,6 +7,8 @@ const FONT_PX = 96;
 const PADDING_PX = 28;
 
 interface GroundLabelProps {
+  /** Draw over walls and floors so the label is never hidden (used on the design plan). */
+  onTop?: boolean;
   text: string;
   position: [number, number, number];
   /** Rotation on the ground (radians). 0 reads correctly from the front (+Z). */
@@ -28,6 +30,7 @@ export function GroundLabel({
   size = 0.7,
   color = "#1f2328",
   background = "rgba(255,255,255,0.88)",
+  onTop = false,
 }: GroundLabelProps) {
   const { texture, aspect } = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -59,9 +62,9 @@ export function GroundLabel({
   useEffect(() => () => texture.dispose(), [texture]);
 
   return (
-    <mesh position={position} rotation={[-Math.PI / 2, 0, rotation]} renderOrder={1}>
+    <mesh position={position} rotation={[-Math.PI / 2, 0, rotation]} renderOrder={onTop ? 10 : 1}>
       <planeGeometry args={[size * aspect, size]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} depthTest={!onTop} toneMapped={false} />
     </mesh>
   );
 }

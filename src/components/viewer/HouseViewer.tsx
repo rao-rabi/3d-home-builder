@@ -1,61 +1,94 @@
 "use client";
 
-import { useState } from "react";
 import { Canvas } from "@react-three/fiber";
+import { useShallow } from "zustand/react/shallow";
 import { ACESFilmicToneMapping, PCFShadowMap, SRGBColorSpace } from "three";
-import type { HouseConfig } from "@/types/house.types";
-import { CameraControls } from "./CameraControls";
+import type { Point2 } from "@/types/geometry.types";
+import { boundsCenter } from "@/engine/geometry/bounds";
+import { roomsOn } from "@/engine/layout/rooms";
+import { useHouse } from "@/hooks/useHouse";
+import { useDesignStore } from "@/state/design-store";
+import { useUiStore } from "@/state/ui-store";
 import { House } from "./House";
 import { Lighting } from "./Lighting";
+import { OrbitCamera, type CameraView } from "./OrbitCamera";
+import { Neighbours } from "./Neighbours";
 import { Plot } from "./Plot";
+import { RoomDrawTool } from "./RoomDrawTool";
+import { RoomLayer } from "./RoomLayer";
+import { ViewportHud } from "./ViewportHud";
+import { WalkController } from "./WalkController";
 
-interface HouseViewerProps {
-  config: HouseConfig;
-}
+const OVERVIEW: CameraView = { position: [26, 20, 34], target: [0, 2, 0] };
 
-export function HouseViewer({ config }: HouseViewerProps) {
-  const [cutStorey, setCutStorey] = useState<number | null>(null);
+/** The 3D view: plot, house, and whichever interaction the current step needs. */
+export function HouseViewer() {
+  const { model } = useHouse();
+  const design = useDesignStore((s) => s.design);
+  const addRoom = useDesignStore((s) => s.addRoom);
+  const { step, activeStorey, tool, selectedRoomId, walking, selectRoom, notify } = useUiStore(
+    useShallow((s) => ({
+      step: s.step,
+      activeStorey: s.activeStorey,
+      tool: s.tool,
+      selectedRoomId: s.selectedRoomId,
+      walking: s.walking,
+      selectRoom: s.selectRoom,
+      notify: s.notify,
+    })),
+  );
 
-  const views = [
-    { label: "Whole house", value: null },
-    ...config.storeys.map((storey, i) => ({ label: storey.name, value: i })),
-  ];
+  const designing = !walking && (step === "rooms" || step === "finishes");
+  const origin: Point2 = [model.footprint.minX, model.footprint.minZ];
+  const floorY = model.levels[activeStorey]?.floorLevel ?? 0;
+  const center = boundsCenter(model.footprint);
+  const view: CameraView = designing
+    ? { position: [center.x, floorY + 22, center.z + 6], target: [center.x, floorY, center.z] }
+    : OVERVIEW;
 
   return (
     <>
       <Canvas
         shadows={{ type: PCFShadowMap }}
         dpr={[1, 2]}
-        camera={{ position: [26, 20, 34], fov: 45, near: 0.1, far: 1000 }}
-        gl={{
-          antialias: true,
-          toneMapping: ACESFilmicToneMapping,
-          outputColorSpace: SRGBColorSpace,
-        }}
+        camera={{ position: OVERVIEW.position, fov: 45, near: 0.1, far: 1000 }}
+        gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
       >
         <Lighting />
-        <Plot plot={config.plot} />
-        <House config={config} cutStorey={cutStorey} />
-        <CameraControls />
-      </Canvas>
+        <Plot plot={design.plot} />
+        <Neighbours plot={design.plot} />
+        <House model={model} cutStorey={designing ? activeStorey : null} />
 
-      <div className="absolute right-4 top-4 flex gap-1 rounded-lg bg-white/85 p-1 text-sm shadow-md backdrop-blur">
-        {views.map((view) => (
-          <button
-            key={view.label}
-            type="button"
-            onClick={() => setCutStorey(view.value)}
-            aria-pressed={cutStorey === view.value}
-            className={
-              cutStorey === view.value
-                ? "rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white"
-                : "rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-900/10"
-            }
-          >
-            {view.label}
-          </button>
-        ))}
-      </div>
+        {designing && (
+          <RoomLayer
+            rooms={roomsOn(design.rooms, activeStorey)}
+            origin={origin}
+            floorY={floorY}
+            tinted={step === "rooms"}
+            selectedId={selectedRoomId}
+            onSelect={tool ? null : (id) => selectRoom(id, activeStorey)}
+          />
+        )}
+        {designing && step === "rooms" && tool && (
+          <RoomDrawTool
+            type={tool}
+            storey={activeStorey}
+            origin={origin}
+            width={design.footprint.width}
+            depth={design.footprint.depth}
+            floorY={floorY}
+            rooms={design.rooms}
+            onDraw={(r) => {
+              const room = addRoom({ type: tool, storey: activeStorey, ...r });
+              selectRoom(room.id, activeStorey);
+            }}
+            onReject={notify}
+          />
+        )}
+
+        {walking ? <WalkController walk={model.walk} /> : <OrbitCamera view={view} rotate={!tool} />}
+      </Canvas>
+      <ViewportHud />
     </>
   );
 }

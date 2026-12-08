@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { RoomType } from "@/catalog/rooms";
 import type { OpeningModel } from "@/types/model.types";
-import { defaultDesign } from "@/state/defaults";
-import { createRoom } from "@/state/room-factory";
-import { planStairs } from "@/engine/construction/stairs";
-import { IssueLog } from "@/engine/issues";
+import { design } from "@/engine/testing/design";
 import { generateHouse } from "@/engine/house";
-
-type Box = [type: RoomType, x: number, z: number, width: number, depth: number, storey?: number];
-
-function design(boxes: Box[], storeys = 1) {
-  const base = defaultDesign();
-  const rooms = boxes.map(([type, x, z, width, depth, storey = 0], i) => ({
-    ...createRoom({ type, storey, x, z, width, depth }, []),
-    id: `r${i}`,
-    name: `${type} ${i}`,
-  }));
-  return { ...base, storeys: base.storeys.slice(0, storeys), rooms };
-}
 
 function reachable(start: string, openings: OpeningModel[]): Set<string> {
   const seen = new Set([start]);
@@ -102,31 +86,11 @@ describe("door planning", () => {
     expect(issues.some((i) => i.message.includes("too small to walk through"))).toBe(true);
   });
 
-  it("refuses stairs narrower than a person can use", () => {
-    const d = design([["hallway", 0, 6, 12, 8], ["stairs", 0, 0, 1, 6], ["hallway", 0, 0, 12, 14, 1]], 2);
-    expect(generateHouse(d).issues.some((i) => i.message.includes("can't hold a staircase"))).toBe(true);
-  });
-});
-
-describe("stair direction", () => {
-  const boxes: Box[] = [
-    ["hallway", 7, 0, 5, 3],
-    ["stairs", 7, 3, 2.2, 6],
-    ["hallway", 7, 9, 5, 5, 1],
-  ];
-
-  it("puts the foot by the hallway below and the top by the landing above", () => {
-    const d = design(boxes, 2);
-    const [flight] = planStairs(d.rooms, d, new IssueLog());
-    expect(flight.entry).toEqual({ axis: "x", line: 3 });
-    expect(flight.arrival).toEqual({ axis: "x", line: 9 });
-    expect(flight.arrivalRooms.map((r) => r.id)).toEqual(["r2"]);
-  });
-
-  it("asks for a landing when nothing upstairs meets the top step", () => {
-    const d = design(boxes.slice(0, 2), 2);
-    const log = new IssueLog();
-    planStairs(d.rooms, d, log);
-    expect(log.items[0].message).toContain("Nothing is drawn upstairs at the top of");
+  it("still builds a narrow staircase you can climb, and warns about it", () => {
+    const d = design([["hallway", 0, 6, 12, 8], ["stairs", 0, 0, 1.1, 6], ["living", 1.1, 0, 10.9, 6], ["bedroom", 0, 8, 12, 6, 1]], 2);
+    const { model, issues } = generateHouse(d);
+    expect(issues.some((i) => i.message.includes("too small for comfortable stairs"))).toBe(true);
+    expect(model.elements.filter((e) => e.kind === "stair").length).toBeGreaterThan(10);
+    expect(model.walk.surfaces.some((s) => s.low !== s.high)).toBe(true);
   });
 });

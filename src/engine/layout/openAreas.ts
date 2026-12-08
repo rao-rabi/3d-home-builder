@@ -8,7 +8,7 @@ import { roomRect } from "./rooms";
 
 /** Narrowest space (m) a person can walk through; anything thinner is a gap, not a corridor. */
 export const MIN_PASSAGE = 0.9;
-const MIN_OPEN_AREA = 1.5;
+const MIN_OPEN_AREA = 0.8;
 
 const touching = (a: Bounds2D, b: Bounds2D) =>
   edgeContact(a, { axis: "x", line: a.minZ }, b) > 0.01 ||

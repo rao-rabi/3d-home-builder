@@ -7,8 +7,8 @@ import { useHouse } from "@/hooks/useHouse";
 import { useDesignStore } from "@/state/design-store";
 import { useUiStore } from "@/state/ui-store";
 import { FloorTabs } from "../ui/FloorTabs";
-import { IssueList } from "../ui/IssueList";
 import { Section } from "../ui/Section";
+import { PlanCheck } from "./PlanCheck";
 import { RoomEditor } from "./RoomEditor";
 import { RoomPalette } from "./RoomPalette";
 
@@ -23,7 +23,6 @@ export function RoomsStep() {
 
   const onFloor = roomsOn(rooms, activeStorey);
   const selected = onFloor.find((r) => r.id === selectedRoomId);
-  const floorIssues = issues.filter((i) => onFloor.some((r) => r.id === i.roomId));
 
   const replaceWithSample = () => {
     if (rooms.length === 0 || window.confirm("Replace all your rooms with the sample layout?")) loadSample();
@@ -32,10 +31,11 @@ export function RoomsStep() {
   return (
     <div className="space-y-5">
       <FloorTabs />
+      <PlanCheck issues={issues} rooms={rooms} storey={activeStorey} />
 
       <Section
         title="Add a room"
-        description="Pick a type, then drag on the floor in the 3D view. Walls, doors and windows are added for you."
+        description="Pick a type, then drag on the floor in the 3D view. Walls, doors and windows are added for you. Leave space between rooms for hallways: it is filled in automatically."
       >
         <RoomPalette />
       </Section>
@@ -63,7 +63,6 @@ export function RoomsStep() {
             ))}
           </ul>
         )}
-        <IssueList issues={floorIssues} />
       </Section>
 
       <div className="flex justify-between text-xs">

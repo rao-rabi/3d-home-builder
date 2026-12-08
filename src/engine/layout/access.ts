@@ -93,6 +93,7 @@ export function planDoors(ctx: OpeningContext, roots: RoomDesign[], from: string
 
   for (const room of ctx.rooms) {
     if (reached.has(room.id)) continue;
+    reached.add(room.id); // one warning per space, even when it is several rectangles
     ctx.log.warn(
       `${room.name} can't be reached from ${from}. Put it next to a hallway or living room ` +
         "(bedrooms and washrooms are never used as a way through).",

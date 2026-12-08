@@ -12,6 +12,7 @@ import { useUiStore } from "@/state/ui-store";
 import { Fittings } from "./fittings/Fittings";
 import { House } from "./House";
 import { Lighting } from "./Lighting";
+import { OpenAreaLayer } from "./OpenAreaLayer";
 import { OrbitCamera, type CameraView } from "./OrbitCamera";
 import { Neighbours } from "./Neighbours";
 import { Plot } from "./Plot";
@@ -61,6 +62,9 @@ export function HouseViewer() {
         <House model={model} cutStorey={designing ? activeStorey : null} />
         <Fittings openings={model.openings} cutStorey={designing ? activeStorey : null} />
 
+        {designing && (
+          <OpenAreaLayer areas={roomsOn(model.openAreas, activeStorey)} origin={origin} floorY={floorY} />
+        )}
         {designing && (
           <RoomLayer
             rooms={roomsOn(design.rooms, activeStorey)}

@@ -5,6 +5,7 @@ import { intersects } from "@/engine/geometry/bounds";
 import { IssueLog } from "./issues";
 import { placeFootprint } from "./layout/footprint";
 import { acceptedRooms, roomRect, roomsOn } from "./layout/rooms";
+import { openAreas } from "./layout/openAreas";
 import { wallSegments, type PlanEdge, type StairVoid, type WallSegment } from "./layout/segments";
 import { planOpenings, type PlannedOpening } from "./layout/openings";
 import { storeyDatums, type StoreyDatum } from "./construction/levels";
@@ -102,8 +103,13 @@ export function generateHouse(design: HouseDesign): GenerateResult {
   const footprint = placeFootprint(design, log);
   const origin: Point2 = [footprint.minX, footprint.minZ];
   const datums = storeyDatums(design);
-  const rooms = acceptedRooms(design, log);
-  if (rooms.length === 0) log.warn("No rooms yet. Draw your rooms in the Rooms step.");
+  const drawn = acceptedRooms(design, log);
+  if (drawn.length === 0) log.warn("No rooms yet. Draw your rooms in the Rooms step.");
+  const open = datums.flatMap((d) => {
+    const stairsBelow = roomsOn(drawn, d.index - 1).filter((r) => r.type === "stairs").map(roomRect);
+    return openAreas(design, d.index, roomsOn(drawn, d.index), stairsBelow, log);
+  });
+  const rooms = [...drawn, ...open];
 
   const flights = planStairs(rooms, design, log);
   const plans = datums.map((d) => planStorey(design, d, rooms, flights, log));
@@ -135,6 +141,7 @@ export function generateHouse(design: HouseDesign): GenerateResult {
       levels: datums.map((d) => ({ name: d.name, floorLevel: d.floorLevel })),
       elements,
       openings,
+      openAreas: open,
       walk: walkData({
         elements, datums, footprint, origin, flights,
         storeyHeights: heights,

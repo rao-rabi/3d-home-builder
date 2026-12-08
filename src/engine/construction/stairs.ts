@@ -12,6 +12,8 @@ import { boxElement } from "./box";
 
 const MAX_RISER = 0.18;
 const MIN_GOING = 0.22;
+/** Narrowest flight (m, between the walls) that people and furniture can use. */
+export const MIN_STAIR_WIDTH = 0.9;
 /** Shortest stretch of wall (m) a room must share with the end of a flight to step through. */
 const MIN_CONTACT = 0.8;
 const DIRECTIONS: Direction[] = ["-z", "+z", "+x", "-x"];
@@ -49,7 +51,8 @@ function flightFor(room: RoomDesign, climb: Direction, design: HouseDesign, room
   const climbAxis: Axis = climb.endsWith("x") ? "x" : "z";
   const ascending = climb.startsWith("+");
   const interior = roomInterior(room, design);
-  const run = climbAxis === "x" ? interior.maxX - interior.minX : interior.maxZ - interior.minZ;
+  const [sizeX, sizeZ] = [interior.maxX - interior.minX, interior.maxZ - interior.minZ];
+  const [run, width] = climbAxis === "x" ? [sizeX, sizeZ] : [sizeZ, sizeX];
   const steps = Math.ceil(design.storeys[room.storey].height / MAX_RISER - 1e-9);
   const r = roomRect(room);
   const [low, high] = climbAxis === "x" ? [r.minX, r.maxX] : [r.minZ, r.maxZ];
@@ -60,7 +63,7 @@ function flightFor(room: RoomDesign, climb: Direction, design: HouseDesign, room
     room, storey: room.storey, interior, climbAxis, ascending, steps, entry, arrival,
     arrivalRooms: roomsAt(arrival, room, room.storey + 1, rooms),
   };
-  return { flight, fits: run / steps >= MIN_GOING, needed: steps * MIN_GOING + 0.3 };
+  return { flight, fits: run / steps >= MIN_GOING && width >= MIN_STAIR_WIDTH, needed: steps * MIN_GOING + 0.3 };
 }
 
 /** How well a flight connects: a hallway or living room at each end is best. */
@@ -91,7 +94,11 @@ export function planStairs(rooms: RoomDesign[], design: HouseDesign, log: IssueL
     const fitting = options.filter((o) => o.fits).map((o) => o.flight);
     if (fitting.length === 0) {
       const needed = options[0].needed.toFixed(1);
-      log.error(`${room.name} is too short for a staircase: it needs about ${needed} m in the climbing direction.`, room.id);
+      const wide = (MIN_STAIR_WIDTH + 0.3).toFixed(1);
+      log.error(
+        `${room.name} can't hold a staircase: it needs to be about ${needed} m long and at least ${wide} m wide.`,
+        room.id,
+      );
       continue;
     }
     const flight = fitting.reduce((best, f) => (connection(f, rooms) > connection(best, rooms) ? f : best));

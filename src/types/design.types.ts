@@ -62,8 +62,13 @@ export interface RoomDesign {
   depth: number;
   floorFinish: FloorFinishId;
   wallPaint: PaintId;
-  /** Stairs only: the direction the flight climbs. Defaults to along the room's longer side. */
+  /** Stairs only: the direction the flight climbs. Left out, the engine chooses. */
   stairClimb?: Direction;
+  /**
+   * Set by the engine, never by the user: space left between the drawn rooms, made into a
+   * hallway. One open area can be several rectangles sharing the same id.
+   */
+  generated?: boolean;
 }
 
 /** Reinforced-concrete frame with brick infill walls. */

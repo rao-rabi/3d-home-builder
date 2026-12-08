@@ -38,7 +38,12 @@ const ENTRANCE_ROOMS: RoomType[] = ["hallway", "living", "dining"];
 
 function entrance(ctx: OpeningContext): PlannedOpening | null {
   const front = ctx.segments.filter(
-    (s) => s.exterior && s.axis === "x" && near(s.line, ctx.design.footprint.depth) && isRoom(s.neg),
+    (s) =>
+      s.exterior &&
+      s.axis === "x" &&
+      near(s.line, ctx.design.footprint.depth) &&
+      isRoom(s.neg) &&
+      ENTRANCE_ROOMS.includes(s.neg.type),
   );
   const rank = (s: WallSegment) => {
     const i = ENTRANCE_ROOMS.indexOf((s.neg as RoomDesign).type);
@@ -53,7 +58,8 @@ function entrance(ctx: OpeningContext): PlannedOpening | null {
   if (ctx.rooms.length > 0) {
     ctx.log.error(
       front.length === 0
-        ? "No ground-floor room touches the front wall, so the house has no front door. Draw a hallway or living room along the front."
+        ? "The house has no front door: it must open into a hallway, living or dining room on the front wall. " +
+            "Leave space along the front for an entrance hall, or draw a hallway or living room there."
         : "No ground-floor room has enough front wall for the main entrance door.",
     );
   }

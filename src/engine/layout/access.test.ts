@@ -63,9 +63,48 @@ describe("door planning", () => {
     expect(issues[0].message).toContain("can't be reached from the front door");
   });
 
-  it("reports a house with no room on the front wall", () => {
-    const { issues } = generateHouse(design([["living", 0, 0, 12, 6]]));
+  it("never puts the front door into a bedroom", () => {
+    const { model, issues } = generateHouse(design([["living", 0, 0, 12, 9], ["bedroom", 0, 9, 12, 5]]));
+    expect(model.openings.some((o) => o.main)).toBe(false);
     expect(issues.some((i) => i.severity === "error" && i.message.includes("no front door"))).toBe(true);
+  });
+
+  it("turns space left between rooms into an entrance hall that reaches every room", () => {
+    const d = design(
+      [
+        ["living", 0, 0, 6, 8],
+        ["store", 6, 0, 1.6, 2],
+        ["stairs", 6, 2, 1.6, 6],
+        ["kitchen", 7.6, 0, 4.4, 5],
+        ["guest", 0, 8, 5, 6],
+        ["washroom", 9, 10, 3, 4],
+        ["bedroom", 0, 8, 12, 6, 1],
+      ],
+      2,
+    );
+    const { model, issues } = generateHouse(d);
+    expect(issues).toEqual([]);
+    const upstairs = model.openAreas.filter((a) => a.storey === 1);
+    expect(upstairs.length).toBeGreaterThan(0);
+    expect([...reachable(upstairs[0].id, model.openings)]).toContain("r6");
+    const hall = model.openAreas.filter((a) => a.name === "Entrance hall");
+    expect(new Set(hall.map((a) => a.id)).size).toBe(1);
+    const door = model.openings.find((o) => o.main)!;
+    expect(door.roomIds).toEqual([hall[0].id]);
+    const all = ["r0", "r1", "r2", "r3", "r4", "r5", hall[0].id].sort();
+    expect([...reachable(hall[0].id, model.openings)].sort()).toEqual(all);
+    // One hall: no walls are built between its pieces, so there are no doors inside it either.
+    expect(model.openings.filter((o) => o.roomIds.every((id) => id === hall[0].id) && o.roomIds.length === 2)).toEqual([]);
+  });
+
+  it("reports gaps too narrow to walk through", () => {
+    const { issues } = generateHouse(design([["living", 0, 0, 12, 9], ["hallway", 0, 9.5, 12, 4.5]]));
+    expect(issues.some((i) => i.message.includes("too small to walk through"))).toBe(true);
+  });
+
+  it("refuses stairs narrower than a person can use", () => {
+    const d = design([["hallway", 0, 6, 12, 8], ["stairs", 0, 0, 1, 6], ["hallway", 0, 0, 12, 14, 1]], 2);
+    expect(generateHouse(d).issues.some((i) => i.message.includes("can't hold a staircase"))).toBe(true);
   });
 });
 

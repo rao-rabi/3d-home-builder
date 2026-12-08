@@ -1,3 +1,4 @@
+import type { RoomDesign } from "./design.types";
 import type { FloorFinishId, PaintId, StructureSurfaceId } from "@/catalog/finishes";
 import type { Axis, Bounds2D, Vec3 } from "./geometry.types";
 
@@ -101,6 +102,8 @@ export interface HouseModel {
   levels: Level[];
   elements: BoxElement[];
   openings: OpeningModel[];
+  /** Hallways the engine made from space left between rooms (footprint coordinates). */
+  openAreas: RoomDesign[];
   walk: WalkData;
   totalHeight: number;
 }

@@ -4,6 +4,7 @@ import type { BoxElement } from "@/types/model.types";
 import { translate } from "@/engine/geometry/bounds";
 import { subtractRects } from "@/engine/geometry/rects";
 import { roomInterior, roomsOn } from "@/engine/layout/rooms";
+import { openAreaFloor } from "@/engine/layout/openAreas";
 import { CONCRETE, floor, paint, PLASTER, PLINTH } from "@/engine/surfaces";
 import type { StoreyDatum } from "./levels";
 import type { StairFlight } from "./stairs";
@@ -47,11 +48,13 @@ export function frameElements(input: FrameInput): BoxElement[] {
     const storey = d.index;
     const holesBelow = stairHoles(flights, storey - 1, origin);
 
-    for (const room of roomsOn(rooms, storey)) {
-      const area = translate(roomInterior(room, design), origin[0], origin[1]);
-      subtractRects(area, holesBelow).forEach((plan, i) => {
+    const onStorey = roomsOn(rooms, storey);
+    for (const room of onStorey) {
+      const areas = room.generated ? openAreaFloor(room, onStorey, design) : [roomInterior(room, design)];
+      const plans = areas.flatMap((a) => subtractRects(translate(a, origin[0], origin[1]), holesBelow));
+      plans.forEach((plan, i) => {
         elements.push(
-          boxElement(`floor-${room.id}-${i}`, "floorFinish", floor(room.floorFinish), plan, d.base, d.floorLevel, {
+          boxElement(`floor-${room.id}-${room.x}-${room.z}-${i}`, "floorFinish", floor(room.floorFinish), plan, d.base, d.floorLevel, {
             storey,
             roomId: room.id,
           }),

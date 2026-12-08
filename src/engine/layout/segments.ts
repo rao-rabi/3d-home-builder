@@ -9,6 +9,9 @@ export type Side = RoomDesign | "void" | null;
 
 export const isRoom = (side: Side): side is RoomDesign => side !== null && side !== "void";
 
+/** One space: the same room, or pieces of the same open area (which share an id). */
+export const sameSide = (a: Side, b: Side) => a === b || (isRoom(a) && isRoom(b) && a.id === b.id);
+
 /** A line on the plan: a wall running along `axis`, positioned at `line` on the other axis. */
 export interface PlanEdge {
   axis: Axis;
@@ -87,11 +90,11 @@ function segmentsAlong(
         (neg === "void" || pos === "void") &&
         openEdges.some((e) => near(e.line, line) && mid > e.u0 && mid < e.u1);
 
-      if (open || (!exterior && neg === pos)) {
+      if (open || (!exterior && sameSide(neg, pos))) {
         current = null;
         continue;
       }
-      if (current && current.neg === neg && current.pos === pos) {
+      if (current && sameSide(current.neg, neg) && sameSide(current.pos, pos)) {
         current.end = b;
         continue;
       }
